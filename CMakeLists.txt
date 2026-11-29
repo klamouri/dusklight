@@ -74,6 +74,22 @@ set(AURORA_ENABLE_DVD ON CACHE BOOL "Enable DVD API support" FORCE)
 set(AURORA_ENABLE_CARD ON CACHE BOOL "Enable CARD API support" FORCE)
 set(AURORA_ENABLE_THP ON CACHE BOOL "Enable THP decoder" FORCE)
 set(AURORA_ENABLE_RMLUI ON CACHE BOOL "Enable RmlUi UI support" FORCE)
+if (IOS)
+    include(extern/aurora/cmake/AuroraDependencyVersions.cmake)
+    include(FetchContent)
+    set(_aurora_patches ${CMAKE_CURRENT_SOURCE_DIR}/extern/aurora/cmake/patches)
+    FetchContent_Declare(SDL
+        URL "https://github.com/libsdl-org/SDL/archive/${AURORA_SDL3_REF}.tar.gz"
+        DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+        PATCH_COMMAND ${CMAKE_COMMAND} -DSDL_SOURCE_DIR=<SOURCE_DIR>
+            -P "${_aurora_patches}/apply-sdl3-android-nintendo-auto-mapping.cmake"
+        COMMAND ${CMAKE_COMMAND} -DSDL_SOURCE_DIR=<SOURCE_DIR>
+            -P "${_aurora_patches}/apply-sdl3-android-security-exception.cmake"
+        COMMAND ${CMAKE_COMMAND} -DSDL_SOURCE_DIR=<SOURCE_DIR>
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/apply-sdl3-ios-audio-route-change.cmake"
+        EXCLUDE_FROM_ALL
+    )
+endif ()
 add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
 target_compile_definitions(aurora_mtx PRIVATE MTX_USE_PS=1)
 
@@ -362,6 +378,14 @@ list(FILTER GAME_FILES EXCLUDE REGEX "^src/dusk/")
 add_library(dusk_internal OBJECT ${DUSK_INTERNAL_FILES})
 if (ENABLE_ASAN)
     target_sources(dusk_internal PRIVATE src/dusk/asan_options.c)
+endif ()
+if (IOS)
+    find_library(UIKIT_FRAMEWORK UIKit REQUIRED)
+    target_sources(dusk_internal PRIVATE
+        src/dusk/ios_external_display.mm
+        src/dusk/ios_external_display_render.cpp)
+    set_source_files_properties(src/dusk/ios_external_display.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    target_link_libraries(dusk_internal PRIVATE ${UIKIT_FRAMEWORK})
 endif ()
 target_compile_definitions(dusk_internal PRIVATE ${GAME_COMPILE_DEFS})
 target_include_directories(dusk_internal PRIVATE ${miniz_SOURCE_DIR})
