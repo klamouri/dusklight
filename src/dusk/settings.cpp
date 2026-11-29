@@ -8,6 +8,13 @@
 #include <aurora/aurora.h>
 #include <dolphin/vi.h>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#include "dusk/ios_external_display.hpp"
+#endif
+
 namespace dusk {
 
 UserSettings g_userSettings = {
@@ -234,6 +241,11 @@ UserSettings& getSettings() {
 }
 
 void applyInternalResolutionScale(int scale) {
+#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    if (scale == 0 && ios::ApplyExternalDisplayRenderHeight()) {
+        return;
+    }
+#endif
     VISetFrameBufferScale(static_cast<float>(scale));
 }
 
